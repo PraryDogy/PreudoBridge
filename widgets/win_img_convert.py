@@ -1,8 +1,6 @@
-import os
 
 from PyQt6.QtCore import QTimer, pyqtSignal
 
-from cfg import Static
 from system.items import JpgConvertItem
 from system.multiprocess import JpgConverter, ProcessWorker
 

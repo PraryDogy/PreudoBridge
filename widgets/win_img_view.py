@@ -9,7 +9,7 @@ from PyQt6.QtGui import (QContextMenuEvent, QCursor, QImage, QKeyEvent,
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QGraphicsOpacityEffect,
                              QGraphicsPixmapItem, QGraphicsScene,
-                             QGraphicsView, QLabel, QVBoxLayout)
+                             QGraphicsView, QLabel)
 
 from cfg import Static
 from system.items import DataItem, ImgViewItem

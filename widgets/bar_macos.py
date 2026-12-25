@@ -2,7 +2,7 @@ import os
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QAction, QContextMenuEvent, QKeyEvent, QPixmap
-from PyQt6.QtWidgets import QLabel, QMenu, QMenuBar, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QLabel, QMenu, QMenuBar, QWidget
 
 from cfg import Static
 from system.utils import Utils

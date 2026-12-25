@@ -1,6 +1,6 @@
 import os
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QContextMenuEvent, QImage, QPixmap
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QWidget
 

@@ -4,7 +4,7 @@ from PyQt6.QtCore import (QCoreApplication, QEvent, QPoint, Qt, QTimer,
                           pyqtSignal)
 from PyQt6.QtGui import QMouseEvent
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QWidget
 
 from cfg import Dynamic, Static
 from system.items import MainWinItem, SortItem, TotalCountItem

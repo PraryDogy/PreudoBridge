@@ -10,12 +10,12 @@ from watchdog.events import FileSystemEvent
 from cfg import Static
 from system.items import DataItem, MainWinItem, SearchItem, TotalCountItem
 from system.multiprocess import (ProcessWorker, SearchProgress, SearchTask,
-                                 WatchdogTask, PreparedDirs)
+                                 WatchdogTask)
 from system.utils import Utils
 
 from ._base_widgets import (BtnSmall, NotifyWid, QGroupBox, QVBoxLayout,
                             UMainWidget, UTextEdit)
-from .grid import Grid, NoItemsLabel, Thumb
+from .grid import Grid, Thumb
 
 
 class WinMissedFiles(UMainWidget):

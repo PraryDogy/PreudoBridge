@@ -2,10 +2,10 @@ import os
 
 from PyQt6.QtCore import QDir, QObject, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QCursor,
-                         QFileSystemModel, QMouseEvent, QPalette, QTextCursor,
+                         QFileSystemModel, QMouseEvent, QTextCursor,
                          QWheelEvent)
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import (QApplication, QFrame, QGraphicsDropShadowEffect,
+from PyQt6.QtWidgets import (QFrame, QGraphicsDropShadowEffect,
                              QGroupBox, QHBoxLayout, QLabel, QLineEdit,
                              QMainWindow, QMenu, QPushButton, QScrollArea,
                              QSlider, QTextEdit, QVBoxLayout, QWidget)

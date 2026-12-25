@@ -1,6 +1,5 @@
 import gc
 import glob
-import json
 import os
 import shutil
 import subprocess
@@ -8,7 +7,7 @@ import traceback
 
 import numpy as np
 import sqlalchemy
-from PyQt6.QtCore import QObject, QRunnable, QThreadPool, QTimer, pyqtSignal
+from PyQt6.QtCore import QObject, QRunnable, QThreadPool, pyqtSignal
 from PyQt6.QtGui import QImage
 
 from cfg import Dynamic, Static
