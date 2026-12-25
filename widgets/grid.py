@@ -409,9 +409,13 @@ class Grid(UScrollArea):
 
     def passes_filter(self, data_item: DataItem) -> bool:
         name = data_item.filename.lower()
-        return all(Utils.search_match(i, name) for i in Dynamic.word_filters)
+        if Dynamic.word_filters:
+            return any(Utils.search_match(i, name) for i in Dynamic.word_filters)
+        else:
+            return True
 
     def filter(self):
+        print(Dynamic.word_filters)
         visible_thumbs = 0
         for wid in self.url_to_wid.values():
             show_widget = self.passes_filter(wid.data_item)
