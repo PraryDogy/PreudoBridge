@@ -597,6 +597,10 @@ class WinMain(UMainWindow):
         self.menu_filters.base_signals.rearrange_grid.emit()
 
     def reset_search_cmd(self):
+
+        self.bar_top.clear_search()
+        self.menu_filters.clear_filters()
+        
         # из сетки поиска возвращаемся на обычную сетку, там всё сбрасывается при загрузке
         if isinstance(self.grid, GridSearch):
             self.load_st_grid(self.main_win_item.abs_current_dir)

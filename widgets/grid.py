@@ -415,6 +415,9 @@ class Grid(UScrollArea):
             return True
 
     def filter(self):
+        # пустую сетку не фильтруем: метку «Ничего не найдено» и «Нет изображений» ставят другие методы
+        if not self.url_to_wid:
+            return
         visible_thumbs = 0
         for wid in self.url_to_wid.values():
             show_widget = self.passes_filter(wid.data_item)
@@ -425,7 +428,8 @@ class Grid(UScrollArea):
             else:
                 wid.data_item.must_hidden = True
                 wid.hide()
-        if visible_thumbs == 0:
+        # метка «нет файлов» только если фильтр действительно активен и ничего не подходит
+        if visible_thumbs == 0 and Dynamic.word_filters:
             self.no_items_label_create(NoItemsLabel.no_filter)
         else:
             self.no_items_label_remove()
