@@ -415,7 +415,6 @@ class Grid(UScrollArea):
             return True
 
     def filter(self):
-        print(Dynamic.word_filters)
         visible_thumbs = 0
         for wid in self.url_to_wid.values():
             show_widget = self.passes_filter(wid.data_item)

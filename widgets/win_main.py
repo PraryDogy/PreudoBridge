@@ -416,6 +416,8 @@ class WinMain(UMainWindow):
         self.grid.base_signals.remove_urls.connect(self.remove_urls)
         self.grid.base_signals.new_folder.connect(self.new_folder)
 
+        self.bar_top.search_reset.connect(self.reset_search_cmd)
+
         self.grid.rename_file.connect(self.rename_file)
         self.grid.menu_sort_update.connect(self.bar_sort.sort_menu_update)
         self.grid.total_count_update.connect(self.bar_sort.sort_frame.set_total_text)
@@ -593,6 +595,18 @@ class WinMain(UMainWindow):
         self.menu_filters.line_edit.setPlainText(", ".join(words))
         self.menu_filters.filter_grid.emit()
         self.menu_filters.base_signals.rearrange_grid.emit()
+
+    def reset_search_cmd(self):
+        # из сетки поиска возвращаемся на обычную сетку, там всё сбрасывается при загрузке
+        if isinstance(self.grid, GridSearch):
+            self.load_st_grid(self.main_win_item.abs_current_dir)
+            return
+        # обычная сетка: сбрасываем фильтр «искать здесь» без перезагрузки
+        self.bar_top.clear_search()
+        self.menu_filters.clear_filters()
+        self.grid.filter()
+        self.grid.rearrange()
+
 
     def load_st_grid(self, path: str):
 

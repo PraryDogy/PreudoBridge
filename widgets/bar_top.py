@@ -237,9 +237,16 @@ class ViewBtn(BarTopBtn):
         self.set_solid_style()
 
 
+class SearchResetBtn(BarTopBtn):
+    def __init__(self):
+        super().__init__("settings")  # временно, иконку поменяете сами
+        self.lbl.setText("Сброс")
+
+
 class BarTop(QWidget):
     load_search_grid = pyqtSignal()
     search_here = pyqtSignal(list)
+    search_reset = pyqtSignal()
     history_items_limit = 100
 
     def __init__(self, main_win_item: MainWinItem, search_item: SearchItem):
@@ -297,7 +304,6 @@ class BarTop(QWidget):
         self.search_here_btn.clicked.connect(self.open_search_here_win)
         center_lay.addWidget(self.search_here_btn)
 
-
         view_ww = 53
         self.change_view_btn = ViewBtn(self.main_win_item.view_mode)
         self.change_view_btn.setFixedWidth(view_ww)
@@ -306,24 +312,32 @@ class BarTop(QWidget):
         )
         center_lay.addWidget(self.change_view_btn)
 
-        # правая зона: изменить вид и настройки, прижаты к правому краю
-        # right_wid = QWidget()
-        # right_wid.setMinimumWidth(side_ww)
-        # right_lay = QHBoxLayout(right_wid)
-        # right_lay.setContentsMargins(0, 0, 0, 0)
-        # right_lay.setSpacing(0)
-        # right_lay.setAlignment(Qt.AlignmentFlag.AlignRight)
-
         self.sett_btn = SettingsBtn()
         self.sett_btn.clicked.connect(self.base_signals.settings.emit)
         center_lay.addWidget(self.sett_btn)
 
+        # правая зона: сброс поиска, видна только при активном поиске
+        right_wid = QWidget()
+        right_wid.setMinimumWidth(side_ww)
+        right_lay = QHBoxLayout(right_wid)
+        right_lay.setContentsMargins(0, 0, 0, 0)
+        right_lay.setSpacing(0)
+        right_lay.setAlignment(Qt.AlignmentFlag.AlignRight)
+
+        self.reset_btn = SearchResetBtn()
+        self.reset_btn.clicked.connect(self.search_reset.emit)
+        self.reset_btn.setVisible(False)
+        right_lay.addWidget(self.reset_btn)
+
         # боковые зоны растягиваются одинаково, центральная не растягивается
         self.main_lay.addWidget(left_wid, stretch=1)
         self.main_lay.addWidget(center_wid, stretch=0)
-        # self.main_lay.addWidget(right_wid, stretch=1)
-        
-        self.main_lay.addStretch(1)
+        self.main_lay.addWidget(right_wid, stretch=1)
+
+    def update_reset_btn(self):
+        # кнопка сброса видна, если есть поиск по всем папкам или «искать здесь»
+        active = bool(self.search_item.search_list) or bool(self.search_here_words)
+        self.reset_btn.setVisible(active)
 
     def open_search_win(self):
         # поиск по всем папкам: окно ввода, затем рекурсивный поиск (GridSearch)
@@ -332,6 +346,7 @@ class BarTop(QWidget):
             self.search_item.search_list.update(
                 {i.lower(): i for i in search_list}
             )
+            self.update_reset_btn()
             QTimer.singleShot(1000, self.load_search_grid.emit)
 
         self.search_win = WinSearchList(self.main_win_item, self.search_item)
@@ -340,7 +355,10 @@ class BarTop(QWidget):
         self.search_win.center(self.window())
 
     def clear_search(self):
+        # вызывается при перезагрузке сетки: поиск по всем папкам и «искать здесь» сбрасываются
         self.search_item.search_list.clear()
+        self.search_here_words = []
+        self.update_reset_btn()
 
     def open_search_here_win(self):
         # WinSearchList читает из search_item только search_list, поэтому передаём свой объект
@@ -355,6 +373,7 @@ class BarTop(QWidget):
     def apply_search_here(self, words: list[str]):
         # фильтр тот же, что в MenuFilters: Dynamic.word_filters применяется в Grid.passes_filter
         self.search_here_words = words
+        self.update_reset_btn()
         self.search_here.emit(words)
 
     def history_item(self, dir: str):
