@@ -734,19 +734,14 @@ class WinMain(UMainWindow):
 
     def keyPressEvent(self, a0: QKeyEvent | None) -> None:  
         if a0.modifiers() == Qt.KeyboardModifier.ControlModifier:
-
-            if a0.key() == Qt.Key.Key_F:
-                self.bar_top.search_wid.setFocus()
-                self.bar_top.search_wid.selectAll()
-
-            elif a0.key() == Qt.Key.Key_W:
+            if a0.key() == Qt.Key.Key_W:
                 self.close()
         
-            # elif a0.key() == Qt.Key.Key_1:
-            #     self.change_view_cmd(0)
+            elif a0.key() == Qt.Key.Key_1:
+                self.change_view_cmd(0)
 
-            # elif a0.key() == Qt.Key.Key_2:
-            #     self.change_view_cmd(1)
+            elif a0.key() == Qt.Key.Key_2:
+                self.change_view_cmd(1)
 
             elif a0.key() == Qt.Key.Key_N:
                 self.new_main_win_open(self.base_dir)

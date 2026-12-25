@@ -23,9 +23,12 @@ class WinSearchList(UMainWidget):
     min_w = 400
     min_h = 500
     finished_ = pyqtSignal(list)
+    reset_clicked = pyqtSignal()
 
-    def __init__(self, main_win_item: MainWinItem, search_item: SearchItem):
+    def __init__(self, main_win_item: MainWinItem, search_item: SearchItem,
+                 reset_text: str | None = None):
         super().__init__()
+        self.reset_text = reset_text
         self.set_always_on_top()
         self.set_close_only()
         self.central_layout.setContentsMargins(10, 5, 10, 5)
@@ -44,7 +47,7 @@ class WinSearchList(UMainWidget):
             "\n".join(self.search_item.search_list.values())
         )
         self.adjustSize()
-    
+
     def create_first_row(self):
         first_row = QGroupBox()
         first_lay = QVBoxLayout(first_row)
@@ -71,7 +74,7 @@ class WinSearchList(UMainWidget):
         )
         container_layout.addWidget(self.input_)
         self.central_layout.addWidget(container)
-    
+
     def create_convert_btn(self):
         btn = BtnNext("Преобразовать текст в список")
         btn.clicked.connect(self.convert_to_list)
@@ -83,17 +86,21 @@ class WinSearchList(UMainWidget):
         btns_lay.setContentsMargins(0, 0, 0, 0)
         btns_lay.setSpacing(10)
 
+        if self.reset_text:
+            reset_btn = BtnSmall(self.reset_text)
+            reset_btn.clicked.connect(self.reset_cmd)
+            btns_lay.addWidget(reset_btn)
+
         btns_lay.addStretch()
 
-        ok_btn = BtnSmall(WinSearchList.ok_text)
-        ok_btn.clicked.connect(self.ok_cmd)
-        btns_lay.addWidget(ok_btn)
-
-        can_btn = BtnSmall(WinSearchList.cancel_text)
+        can_btn = BtnSmall("Закрыть")
         can_btn.clicked.connect(self.deleteLater)
         btns_lay.addWidget(can_btn)
 
-        btns_lay.addStretch()
+        ok_btn = BtnSmall("Начать поиск")
+        ok_btn.setFixedWidth(100)
+        ok_btn.clicked.connect(self.ok_cmd)
+        btns_lay.addWidget(ok_btn)
 
         self.central_layout.addWidget(btns_wid)
 
@@ -102,7 +109,7 @@ class WinSearchList(UMainWidget):
             lst = self.input_.toPlainText().split(",")
         else:
             lst = self.input_.toPlainText().split("\n")
-        
+
         lst = [
             i.strip("\"\'\n ")
             for i in lst
@@ -114,7 +121,7 @@ class WinSearchList(UMainWidget):
 
     def wrap_text(self, text: str):
         chunks = [
-            text[i:i + WinSearchList.search_place_limit] 
+            text[i:i + WinSearchList.search_place_limit]
             for i in range(0, len(text), WinSearchList.search_place_limit)
         ]
         return '\n'.join(chunks)
@@ -124,9 +131,18 @@ class WinSearchList(UMainWidget):
         self.finished_.emit(search_list)
         self.deleteLater()
 
+    def reset_cmd(self, *args):
+        self.input_.clear()
+        self.reset_clicked.emit()
+        self.deleteLater()
+
     def keyPressEvent(self, event):
         if event.key() == Qt.Key.Key_Escape:
             self.deleteLater()
+
+        elif event.modifiers() == Qt.KeyboardModifier.ControlModifier:
+            if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                self.ok_cmd()
 
 
 class BarTopBtn(QWidget):
@@ -140,6 +156,8 @@ class BarTopBtn(QWidget):
         # self.setStyleSheet("background: red")
         self.normal_svg_data = None
         self.solid_svg_data = None
+        self.active_svg_data = None
+        self._active = False
 
         self.v_lay = QVBoxLayout(self)
         self.v_lay.setContentsMargins(0, 0, 0, 0)
@@ -165,25 +183,45 @@ class BarTopBtn(QWidget):
             Static.internal_images_dir,
             filename + "_selected.svg"
         )
+        active_path = os.path.join(
+            Static.internal_images_dir,
+            filename + "_selected.svg"
+        )
         with open(normal_path, "rb") as f:
             self.normal_svg_data = QByteArray(f.read())
         with open(solid_path, "rb") as f:
             self.solid_svg_data = QByteArray(f.read())
+        # третье состояние (поиск активен) необязательно: без файла берется hover-иконка
+        if os.path.exists(active_path):
+            with open(active_path, "rb") as f:
+                self.active_svg_data = QByteArray(f.read())
+        else:
+            self.active_svg_data = None
+
+    def set_active(self, value: bool):
+        if self._active == value:
+            return
+        self._active = value
+        self.set_normal_style()
 
     def set_solid_style(self):
         self.svg_btn.load(self.solid_svg_data)
 
     def set_normal_style(self):
-        self.svg_btn.load(self.normal_svg_data)
-    
+        if self._active:
+            data = self.active_svg_data or self.solid_svg_data
+        else:
+            data = self.normal_svg_data
+        self.svg_btn.load(data)
+
     def mouseReleaseEvent(self, a0):
         self.clicked.emit()
         return super().mouseReleaseEvent(a0)
-    
+
     def enterEvent(self, event):
         self.set_solid_style()
         return super().enterEvent(event)
-    
+
     def leaveEvent(self, a0):
         self.set_normal_style()
         return super().leaveEvent(a0)
@@ -239,14 +277,15 @@ class ViewBtn(BarTopBtn):
 
 class SearchResetBtn(BarTopBtn):
     def __init__(self):
-        super().__init__("settings")  # временно, иконку поменяете сами
+        super().__init__("trash")  # временно, иконку поменяете сами
         self.lbl.setText("Сброс")
 
 
 class BarTop(QWidget):
     load_search_grid = pyqtSignal()
     search_here = pyqtSignal(list)
-    search_reset = pyqtSignal()
+    # "all" — сброс всего, "search" — поиск по всем папкам, "here" — «искать здесь»
+    search_reset = pyqtSignal(str)
     history_items_limit = 100
 
     def __init__(self, main_win_item: MainWinItem, search_item: SearchItem):
@@ -316,7 +355,7 @@ class BarTop(QWidget):
         self.sett_btn.clicked.connect(self.base_signals.settings.emit)
         center_lay.addWidget(self.sett_btn)
 
-        # правая зона: сброс поиска, видна только при активном поиске
+        # правая зона: сброс всех поисков, видна только при активном поиске
         right_wid = QWidget()
         right_wid.setMinimumWidth(side_ww)
         right_lay = QHBoxLayout(right_wid)
@@ -325,7 +364,7 @@ class BarTop(QWidget):
         right_lay.setAlignment(Qt.AlignmentFlag.AlignRight)
 
         self.reset_btn = SearchResetBtn()
-        self.reset_btn.clicked.connect(self.search_reset.emit)
+        self.reset_btn.clicked.connect(self.reset_all_clicked)
         self.reset_btn.setVisible(False)
         right_lay.addWidget(self.reset_btn)
 
@@ -334,10 +373,13 @@ class BarTop(QWidget):
         self.main_lay.addWidget(center_wid, stretch=0)
         self.main_lay.addWidget(right_wid, stretch=1)
 
-    def update_reset_btn(self):
-        # кнопка сброса видна, если есть поиск по всем папкам или «искать здесь»
-        active = bool(self.search_item.search_list) or bool(self.search_here_words)
-        self.reset_btn.setVisible(active)
+    def update_search_state(self):
+        # активное состояние кнопок и видимость сброса по текущим поискам
+        search_active = bool(self.search_item.search_list)
+        here_active = bool(self.search_here_words)
+        self.search_btn.set_active(search_active)
+        self.search_here_btn.set_active(here_active)
+        self.reset_btn.setVisible(search_active or here_active)
 
     def open_search_win(self):
         # поиск по всем папкам: окно ввода, затем рекурсивный поиск (GridSearch)
@@ -346,35 +388,57 @@ class BarTop(QWidget):
             self.search_item.search_list.update(
                 {i.lower(): i for i in search_list}
             )
-            self.update_reset_btn()
+            self.update_search_state()
             QTimer.singleShot(1000, self.load_search_grid.emit)
 
-        self.search_win = WinSearchList(self.main_win_item, self.search_item)
+        self.search_win = WinSearchList(
+            self.main_win_item, self.search_item, reset_text="Сбросить"
+        )
         self.search_win.finished_.connect(fin)
+        self.search_win.reset_clicked.connect(self.reset_search_clicked)
         self.search_win.show()
         self.search_win.center(self.window())
-
-    def clear_search(self):
-        # вызывается при перезагрузке сетки: поиск по всем папкам и «искать здесь» сбрасываются
-        self.search_item.search_list.clear()
-        self.search_here_words = []
-        self.update_reset_btn()
 
     def open_search_here_win(self):
         # WinSearchList читает из search_item только search_list, поэтому передаём свой объект
         here_item = SimpleNamespace(
             search_list={w.lower(): w for w in self.search_here_words}
         )
-        self.search_here_win = WinSearchList(self.main_win_item, here_item)
+        self.search_here_win = WinSearchList(
+            self.main_win_item, here_item, reset_text="Сбросить"
+        )
         self.search_here_win.finished_.connect(self.apply_search_here)
+        self.search_here_win.reset_clicked.connect(self.reset_here_clicked)
         self.search_here_win.show()
         self.search_here_win.center(self.window())
 
     def apply_search_here(self, words: list[str]):
         # фильтр тот же, что в MenuFilters: Dynamic.word_filters применяется в Grid.passes_filter
         self.search_here_words = words
-        self.update_reset_btn()
+        self.update_search_state()
         self.search_here.emit(words)
+
+    def reset_search_clicked(self):
+        # сброс только поиска по всем папкам
+        self.search_item.search_list.clear()
+        self.update_search_state()
+        self.search_reset.emit("search")
+
+    def reset_here_clicked(self):
+        # сброс только «искать здесь»
+        self.search_here_words = []
+        self.update_search_state()
+        self.search_reset.emit("here")
+
+    def reset_all_clicked(self):
+        self.clear_search()
+        self.search_reset.emit("all")
+
+    def clear_search(self):
+        # вызывается при перезагрузке сетки: оба поиска сбрасываются без сигналов
+        self.search_item.search_list.clear()
+        self.search_here_words = []
+        self.update_search_state()
 
     def history_item(self, dir: str):
         """
@@ -398,7 +462,7 @@ class BarTop(QWidget):
         4. Добавляем "B2" в конец истории.
         - Новая история: ["A", "B", "B2"]
         - Текущий индекс теперь указывает на "B2" (индекс 2).
-        
+
         Это позволяет предотвратить сохранение старых путей, если пользователь изменил
         направление навигации (например, вернулся назад и затем открыл новую папку).
         """
@@ -432,7 +496,7 @@ class BarTop(QWidget):
         - Проверяет, что новый индекс находится в допустимом диапазоне истории:
             - Индекс должен быть в пределах от 0 до длины истории минус 1.
         - Если переход возможен, обновляет текущий индекс и эмиттирует сигнал с новым путём для загрузки.
-        
+
         Пример работы:
         - Если мы находимся в директории "B" (индекс 1), и вызван `navigate_cmd(-1)`, то мы перемещаемся в "A" (индекс 0).
         - Если вызван `navigate_cmd(1)`, то мы возвращаемся в "B" (индекс 1), если было возможно двигаться вперёд.
