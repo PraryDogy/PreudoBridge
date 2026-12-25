@@ -355,5 +355,5 @@ class ImgArrayQImage(URunnable):
 
     def task(self):
         self.sigs.finished_.emit(
-            Utils.qimage_from_array(self.img_array)
+            Utils.display_qimage(self.img_array)
         )

@@ -5,7 +5,6 @@ import subprocess
 import traceback
 from datetime import datetime
 
-import cv2
 import numpy as np
 from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtGui import QIcon, QImage, QPainter, QPixmap
@@ -13,6 +12,7 @@ from PyQt6.QtSvg import QSvgRenderer
 from PyQt6.QtWidgets import QApplication
 
 from cfg import Static
+from system.display_profile import get_display_color
 
 
 class Utils:
@@ -44,47 +44,31 @@ class Utils:
         print()
 
     @classmethod
-    def desaturate_image(cls, image: np.ndarray, factor=0.2):
+    def qimage_from_array(cls, image: np.ndarray) -> QImage | None:
+        """Чистое преобразование массива в QImage. Цвет не трогает: данные уже в нужном пространстве."""
         try:
-            # если 4 канала (RGBA), убираем альфу для операции
-            has_alpha = image.shape[2] == 4
-            img = image[:, :, :3] if has_alpha else image
-
-            # преобразуем в серый
-            gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-            gray_bgr = cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
-
-            # объединяем с оригиналом
-            desat = cv2.addWeighted(img, 1 - factor, gray_bgr, factor, 0)
-
-            # если был альфа-канал, добавляем обратно
-            if has_alpha:
-                desat = np.dstack([desat, image[:, :, 3]])
-
-            return desat
-        except Exception:
-            cls.print_error()
-            return image
+            image = np.ascontiguousarray(image)
+            if image.ndim == 2:
+                height, width = image.shape
+                return QImage(image.data, width, height, width,
+                              QImage.Format.Format_Grayscale8).copy()
+            if image.ndim == 3 and image.shape[2] in (3, 4):
+                height, width, channels = image.shape
+                fmt = (QImage.Format.Format_RGB888 if channels == 3
+                       else QImage.Format.Format_RGBA8888)
+                return QImage(image.data, width, height,
+                              channels * width, fmt).copy()
+            print(f"qimage_from_array: channels trouble {image.shape}")
+            return None
+        except Exception as e:
+            print(f"qimage_from_array: {e}")
+            return None
 
     @classmethod
-    def qimage_from_array(cls, image: np.ndarray) -> QImage | None:
-        image = np.ascontiguousarray(image)
-        if not (isinstance(image, np.ndarray) and QApplication.instance()):
-            return None
-        if image.ndim == 2:  # grayscale
-            height, width = image.shape
-            bytes_per_line = width
-            qimage = QImage(image.data, width, height, bytes_per_line, QImage.Format.Format_Grayscale8)
-        elif image.ndim == 3 and image.shape[2] in (3, 4):
-            height, width, channels = image.shape
-            bytes_per_line = channels * width
-            fmt = QImage.Format.Format_RGB888 if channels == 3 else QImage.Format.Format_RGBA8888
-            qimage = QImage(image.data, width, height, bytes_per_line, fmt)
-        else:
-            print("pixmap from array channels trouble", image.shape)
-            return None
-        return qimage.copy()
-    
+    def display_qimage(cls, srgb: np.ndarray) -> QImage | None:
+        """Единственная точка для декодированных картинок: sRGB-массив -> QImage в цветах экрана."""
+        return cls.qimage_from_array(get_display_color().srgb_to_display(srgb))
+
     @classmethod
     def create_thumb_path(cls, filename: str, mod: int, rel_parent, fs_id: str):
         """
@@ -106,6 +90,7 @@ class Utils:
         Массив ожидается в RGB (как возвращает ImgUtils).
         """
         try:
+            import cv2
             arr = thumb_array
             if arr.ndim == 2:
                 img = arr
@@ -129,6 +114,7 @@ class Utils:
     @classmethod
     def read_thumb(cls, thumb_path: str) -> np.ndarray | None:
         try:
+            import cv2
             if os.path.exists(thumb_path):
                 img = cv2.imread(thumb_path, cv2.IMREAD_UNCHANGED)
                 if img is None:

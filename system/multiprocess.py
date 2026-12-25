@@ -10,7 +10,6 @@ from typing import Literal
 
 import numpy as np
 import sqlalchemy
-import rawpy
 from PIL import Image
 from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers.polling import PollingObserver as Observer
@@ -216,6 +215,8 @@ class ReadImg:
     @staticmethod
     def start(src: str, desaturate: bool, queue: Queue):
         img_array = ImgUtils.read_img(src)
+        if img_array is None:
+            img_array = ImgUtils.get_broken_image()
 
         shm = shared_memory.SharedMemory(create=True, size=img_array.nbytes)
         buffer = np.ndarray(img_array.shape, dtype=img_array.dtype, buffer=shm.buf)
@@ -324,6 +325,8 @@ class JpgConverter:
             if save_path is None:
                 return None
             img_array = ImgUtils.read_img(path)
+            if img_array is None:
+                return None
             image = Image.fromarray(img_array.astype(np.uint8))
             profile = ImgUtils.read_icc(path)
             if profile:
@@ -354,6 +357,7 @@ class ImgRes:
         try:
             if path.lower().endswith(ImgUtils.ext_raw):
                 # у RAW PIL не работает, берем размер сенсора из rawpy
+                import rawpy
                 with rawpy.imread(path) as raw:
                     w, h = raw.sizes.raw_width, raw.sizes.raw_height
             else:

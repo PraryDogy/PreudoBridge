@@ -147,7 +147,7 @@ class GridStandart(Grid):
             thumb = self.url_to_wid.get(item.abs_path)
             if thumb is None or thumb.data_item.qimages:
                 return
-            src = Utils.qimage_from_array(item._img_array)
+            src = Utils.display_qimage(item._img_array)
             if src is None:
                 return
             qimages = {"src": src}

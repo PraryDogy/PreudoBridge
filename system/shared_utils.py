@@ -1,21 +1,13 @@
-import io
 import os
-import re
 import struct
-import subprocess
-import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
-import cv2
 import numpy as np
-import pillow_heif
-import rawpy
-import rawpy._rawpy
-import tifffile
-from PIL import Image, ImageCms, ImageOps
+from PIL import Image
 
 from cfg import Static
+from system.image_reader import ImageReader, ThumbReader
 
 
 class SharedUtils:
@@ -55,9 +47,6 @@ class SharedUtils:
         
 
 class ImgUtils:
-    Image.MAX_IMAGE_PIXELS = None
-    pillow_heif.register_heif_opener()
-
     ext_jpeg = (
             ".jpg", ".JPG",
             ".jpeg", ".JPEG",
@@ -138,223 +127,22 @@ class ImgUtils:
     )
 
     @classmethod
-    def _get_broken_image(cls):
-        icon_path = os.path.join(
-            Static.internal_images_dir,
-            "broken_image.jpg"
-        )
-        path = Path(icon_path)
-        img = Image.open(path)
-        array_img = np.array(img)
-        img.close()
-        return array_img
-    
-    @classmethod
-    def _read_tiff(cls, path: str):
-
-        def process_image(img: np.ndarray) -> np.ndarray:
-            if img.ndim == 3:
-                # Транспонируем, если каналы на первом месте
-                if min(img.shape) == img.shape[0]:
-                    img = img.transpose(1, 2, 0)
-                # Ограничиваем количество каналов до 3
-                if img.shape[2] > 3:
-                    img = img[:, :, :3]
-                # Преобразуем в uint8
-                if img.dtype != np.uint8:
-                    img = (img / 256).astype(np.uint8)
-            elif img.ndim == 2:
-                img = cv2.cvtColor(img, cv2.COLOR_GRAY2RGB)
-            if img.dtype != np.uint8:
-                img = (img / 256).astype(np.uint8)
-            return img
-        readers = (
-            lambda path: tifffile.imread(path, is_ome=False),
-            lambda path: np.array(Image.open(path).convert("RGB")),
-            lambda path: cv2.cvtColor(cv2.imread(path), cv2.COLOR_BGR2RGB)
-        )
-        for loader in readers:
-            try:
-                return process_image(loader(path))
-            except Exception as e:
-                print(f"read tiff error", path, e)
-        return cls._get_broken_image()
+    def get_broken_image(cls) -> np.ndarray:
+        path = Path(os.path.join(Static.internal_images_dir, "broken_image.jpg"))
+        with Image.open(path) as img:
+            return np.array(img.convert("RGB"))
 
     @classmethod
-    def _read_quicklook(cls, path: str, size: int = 2048, timeout: int = 120):
-        # Создаем уникальную временную папку для конкретного вызова
-        with tempfile.TemporaryDirectory() as tmp_dir_name:
-            tmp_dir = Path(tmp_dir_name)
-            try:
-                subprocess.run(
-                    ["qlmanage", "-t", "-s", str(size), "-o", str(tmp_dir), path],
-                    check=True,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    timeout=timeout
-                )
-            except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
-                # Возвращаем "пустую" картинку при ошибке или таймауте
-                return cls._get_broken_image()
-
-            # Ищем файл только в нашей изолированной папке
-            generated_files = list(tmp_dir.glob("*.png"))
-            if not generated_files:
-                return cls._get_broken_image()
-            
-            generated = generated_files[0]
-            with Image.open(generated) as img:
-                arr = np.array(img.convert("RGB")) # Конвертируем, чтобы точно был 3-канальный массив
-
-            # Удалять файл вручную не нужно! 
-            # Контекстный менеджер 'with tempfile.TemporaryDirectory()' 
-            # сам удалит папку и всё содержимое при выходе из блока.
-            
-            return arr
+    def read_img(cls, path: str) -> np.ndarray | None:
+        """Как в miuz: sRGB-массив или None при ошибке чтения."""
+        return ImageReader.read_img(path)
 
     @classmethod
-    def _read_icns(cls, path: str):
-        return cls._read_png(path)
-        
-    @classmethod
-    def _read_svg(cls, path: str):
-        print("read svg")
-        # ленивый импорт происходит здесь, чтобы через py2app не падало приложение
-        try:
-            import cairosvg
-            png_data = cairosvg.svg2png(url=path)
-            nparr = np.frombuffer(png_data, np.uint8)
-            img = cv2.imdecode(nparr, cv2.IMREAD_UNCHANGED)
-            if img is None:
-                return cls._get_broken_image()
-            return img
-        except Exception as e:
-            print("read svg error", e)
-            return cls._get_broken_image()
-
-    @classmethod
-    def _read_png(cls, path: str):
-        try:
-            img = Image.open(path)
-            if img.mode == "RGBA":
-                background = Image.new("RGBA", img.size, (255, 255, 255, 255))
-                img = Image.alpha_composite(background, img)
-                img = img.convert("RGB")
-            array_img = np.array(img)            
-            img.close()
-            return array_img
-        except Exception as e:
-            print(f"read png, PIL error: {e}")
-            return cls._get_broken_image()
-
-    @classmethod
-    def _read_jpg(cls, path: str):
-        try:
-            if path.lower().endswith((".heic", ".heif")):
-                img = Image.open(path)
-                img = img.convert("RGB")
-                return np.array(img)
-            else:
-                img = cv2.imread(path, cv2.IMREAD_COLOR)
-                return cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-        except Exception as e:
-            print("read jpg error", e)
-            return cls._get_broken_image()
-
-    @classmethod
-    def _read_raw(cls, path: str):
-        try:
-            # https://github.com/letmaik/rawpy
-            # Извлечение встроенного эскиза/превью из RAW-файла и преобразование в изображение:
-            # Открываем RAW-файл с помощью rawpy
-            with rawpy.imread(path) as raw:
-                try:
-                    # встроенный эскиз (thumbnail)
-                    thumb = raw.extract_thumb()
-                except Exception:
-                    # эскиза нет: декодируем, уменьшив в 2 раза
-                    return raw.postprocess(half_size=True, output_bps=8)
-            # Проверяем формат извлечённого эскиза
-            if thumb.format == rawpy.ThumbFormat.JPEG:
-                # Если это JPEG — открываем как изображение через BytesIO
-                img = Image.open(io.BytesIO(thumb.data))
-                # Конвертируем в RGB (на случай, если изображение не в RGB)
-                img = img.convert("RGB")
-            elif thumb.format == rawpy.ThumbFormat.BITMAP:
-                # Если формат BITMAP — создаём изображение из массива
-                img: Image.Image = Image.fromarray(thumb.data)
-            try:
-                exif = img.getexif()
-                orientation_tag = 274  # Код тега Orientation
-                if orientation_tag in exif:
-                    orientation = exif[orientation_tag]
-                    # Коррекция поворота на основе EXIF-ориентации
-                    if orientation == 3:
-                        img = img.rotate(180, expand=True)
-                    elif orientation == 6:
-                        img = img.rotate(270, expand=True)
-                    elif orientation == 8:
-                        img = img.rotate(90, expand=True)
-            except Exception as e:
-                print("read raw, get exif error", e)
-            array_img = np.array(img)
-            img.close()
-            return array_img
-        except (Exception, rawpy._rawpy.LibRawDataError) as e:
-            print("read raw error", e)
-            return cls._get_broken_image()
-
-    @classmethod
-    def _read_movie(cls, path: str, time_sec=1):
-        try:
-            cap = cv2.VideoCapture(path)
-            cap.set(cv2.CAP_PROP_POS_MSEC, time_sec * 1000)
-            success, frame = cap.read()
-            if not success:
-                cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                success, frame = cap.read()
-            cap.release()
-            if success:
-                frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                return frame
-            else:
-                return cls._get_broken_image()
-        except Exception as e:
-            print("read movie error", e)
-            return cls._get_broken_image()
-
-    _readers_cache: dict = {}
-
-    @classmethod
-    def _get_readers(cls) -> dict:
-        if not cls._readers_cache:
-            table = {}
-            pairs = (
-                (cls.ext_psd, cls._read_quicklook),
-                (cls.ext_tiff, cls._read_tiff),
-                (cls.ext_raw, cls._read_raw),
-                (cls.ext_jpeg, cls._read_jpg),
-                (cls.ext_png, cls._read_png),
-                (cls.ext_video, cls._read_movie),
-                (cls.ext_icns, cls._read_icns),
-                (cls.ext_svg, cls._read_svg),
-            )
-            for exts, fn in pairs:
-                for e in exts:
-                    table[e.lower()] = fn
-            cls._readers_cache.update(table)
-        return cls._readers_cache
-
-    @classmethod
-    def read_img(cls, path: str):
-        """
-        Всегда возвращает изображение (или картинку битого файла).
-        """
-        _, ext = os.path.splitext(path)
-        fn = cls._get_readers().get(ext.lower())
-        if fn is None:
-            return cls._get_broken_image()
-        return fn(path)
+    def resize(cls, image: np.ndarray | None, size: int) -> np.ndarray:
+        """Как в miuz: вписывание по большей стороне. None заменяется заглушкой."""
+        if image is None:
+            image = cls.get_broken_image()
+        return ThumbReader._fit(image, size)
 
     @classmethod
     def get_psd_size(cls, path):
@@ -368,25 +156,6 @@ class ImgUtils:
         return width, height
 
     @classmethod
-    def resize(cls, image: np.ndarray, size: int) -> np.ndarray:
-        try:
-            if image is None:
-                return cls.resize(cls._get_broken_image(), size)
-            h, w = image.shape[:2]
-            if w > h:  # Горизонтальное изображение
-                new_w = size
-                new_h = int(h * (size / w))
-            elif h > w:  # Вертикальное изображение
-                new_h = size
-                new_w = int(w * (size / h))
-            else:  # Квадратное изображение
-                new_w, new_h = size, size
-            return cv2.resize(image, (new_w, new_h), interpolation=cv2.INTER_AREA)
-        except Exception as e:
-            print("fit image error", e)
-            return cls.resize(cls._get_broken_image(), size)
-
-    @classmethod
     def read_icc(cls, path: str):
         try:
             with Image.open(path) as img:
@@ -396,6 +165,7 @@ class ImgUtils:
         except Exception as e:
             print("error profile read:", e)
         return None
+
 
 class PathFinder:
     def __init__(self, input_path: str):
