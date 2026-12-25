@@ -349,6 +349,12 @@ class SettingsBtn(BarTopBtn):
 
 
 
+class SearchBtn(BarTopBtn):
+    def __init__(self):
+        super().__init__("magnifier")
+        self.lbl.setText("Поиск")
+
+
 class BarTop(QWidget):
     load_search_grid = pyqtSignal()
     search_here = pyqtSignal(list)
@@ -391,6 +397,10 @@ class BarTop(QWidget):
         self.search_here_btn.clicked.connect(self.open_search_here_win)
         self.main_lay.addWidget(self.search_here_btn)
 
+        # поиск по всем папкам: та же логика, что была в строке ввода (открывает окно и запускает поиск)
+        self.search_btn = SearchBtn()
+        self.main_lay.addWidget(self.search_btn)
+
         self.update_btn = UpdateBtn()
         self.update_btn.clicked.connect(lambda: self.base_signals.load_st_grid.emit(self.main_win_item.abs_current_dir))
         self.main_lay.addWidget(self.update_btn)
@@ -411,12 +421,15 @@ class BarTop(QWidget):
 
         self.main_lay.addStretch(1)
 
+        # строка ввода больше не показывается, но объект нужен:
+        # на него опираются кнопка «Поиск», очистка при навигации и сигналы загрузки
         self.search_wid = SearchWidget(self.search_item, self.main_win_item)
         self.search_wid.load_search_grid.connect(self.load_search_grid.emit)
         self.search_wid.load_st_grid.connect(
             lambda: self.base_signals.load_st_grid.emit(self.main_win_item.abs_current_dir)
         )
-        self.main_lay.addWidget(self.search_wid)
+        self.search_wid.hide()
+        self.search_btn.clicked.connect(self.search_wid.open_search_list_win)
 
     def open_search_here_win(self):
         # WinSearchList читает из search_item только search_list, поэтому передаём свой объект
