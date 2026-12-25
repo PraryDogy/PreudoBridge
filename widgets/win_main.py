@@ -270,6 +270,7 @@ class WinMain(UMainWindow):
         self.bar_top.base_signals.new_main_win.connect(self.new_main_win_open)
         self.bar_top.base_signals.settings.connect(self.settings_win_open)
         self.bar_top.search_here.connect(self.search_here_cmd)
+        self.bar_top.base_signals.change_view.connect(self.change_view_cmd)
 
         self.bar_path.base_signals.history_item.connect(self.bar_top.history_item)
         self.bar_path.base_signals.load_st_grid.connect(self.load_st_grid)
@@ -723,11 +724,11 @@ class WinMain(UMainWindow):
             elif a0.key() == Qt.Key.Key_W:
                 self.close()
         
-            elif a0.key() == Qt.Key.Key_1:
-                self.change_view_cmd(0)
+            # elif a0.key() == Qt.Key.Key_1:
+            #     self.change_view_cmd(0)
 
-            elif a0.key() == Qt.Key.Key_2:
-                self.change_view_cmd(1)
+            # elif a0.key() == Qt.Key.Key_2:
+            #     self.change_view_cmd(1)
 
             elif a0.key() == Qt.Key.Key_N:
                 self.new_main_win_open(self.base_dir)

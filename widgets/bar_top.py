@@ -225,6 +225,18 @@ class SearchBtn(BarTopBtn):
         self.lbl.setText("Поиск")
 
 
+class ViewBtn(BarTopBtn):
+    def __init__(self, view_mode: int):
+        super().__init__("list_view" if view_mode == 1 else "grid_view")
+        self.lbl.setText("Список" if view_mode == 1 else "Сетка")
+
+    def set_view(self, mode: int):
+        # иконка и подпись показывают текущий режим
+        self.load_svg_data("list_view" if mode == 1 else "grid_view")
+        self.lbl.setText("Список" if mode == 1 else "Сетка")
+        self.set_solid_style()
+
+
 class BarTop(QWidget):
     load_search_grid = pyqtSignal()
     search_here = pyqtSignal(list)
@@ -241,40 +253,76 @@ class BarTop(QWidget):
         self.search_here_words: list[str] = []
 
         self.main_lay = QHBoxLayout(self)
-        self.main_lay.setContentsMargins(0, 0, 0, 5)
+        self.main_lay.setContentsMargins(0, 0, 5, 5)
         self.main_lay.setSpacing(0)
 
         small_ww = 45
+        # боковые зоны одинаковой ширины: центр всегда по середине панели
+        side_ww = small_ww * 3
+
+        # левая зона: навигация, прижата к левому краю
+        left_wid = QWidget()
+        left_wid.setMinimumWidth(side_ww)
+        left_lay = QHBoxLayout(left_wid)
+        left_lay.setContentsMargins(0, 0, 0, 0)
+        left_lay.setSpacing(0)
+        left_lay.setAlignment(Qt.AlignmentFlag.AlignLeft)
 
         back = BackBtn()
         back.setFixedWidth(small_ww)
         back.clicked.connect(lambda: self.navigate_cmd(-1))
-        self.main_lay.addWidget(back)
+        left_lay.addWidget(back)
 
         next = ForwardBtn()
         next.setFixedWidth(small_ww)
         next.clicked.connect(lambda: self.navigate_cmd(1))
-        self.main_lay.addWidget(next)
+        left_lay.addWidget(next)
 
         level_up_btn = LevelUpBtn()
         level_up_btn.setFixedWidth(small_ww)
         level_up_btn.clicked.connect(self.base_signals.level_up.emit)
-        self.main_lay.addWidget(level_up_btn)
+        left_lay.addWidget(level_up_btn)
 
-        self.main_lay.addStretch(1)
-
-        self.search_here_btn = SearchHereBtn()
-        self.search_here_btn.clicked.connect(self.open_search_here_win)
-        self.main_lay.addWidget(self.search_here_btn)
+        # центральная зона: поиск, по центру панели
+        center_wid = QWidget()
+        center_lay = QHBoxLayout(center_wid)
+        center_lay.setContentsMargins(0, 0, 0, 0)
+        center_lay.setSpacing(0)
 
         self.search_btn = SearchBtn()
         self.search_btn.clicked.connect(self.open_search_win)
-        self.main_lay.addWidget(self.search_btn)
+        center_lay.addWidget(self.search_btn)
+
+        self.search_here_btn = SearchHereBtn()
+        self.search_here_btn.clicked.connect(self.open_search_here_win)
+        center_lay.addWidget(self.search_here_btn)
+
+
+        view_ww = 53
+        self.change_view_btn = ViewBtn(self.main_win_item.view_mode)
+        self.change_view_btn.setFixedWidth(view_ww)
+        self.change_view_btn.clicked.connect(
+            lambda: self.base_signals.change_view.emit(1 - self.main_win_item.view_mode)
+        )
+        center_lay.addWidget(self.change_view_btn)
+
+        # правая зона: изменить вид и настройки, прижаты к правому краю
+        # right_wid = QWidget()
+        # right_wid.setMinimumWidth(side_ww)
+        # right_lay = QHBoxLayout(right_wid)
+        # right_lay.setContentsMargins(0, 0, 0, 0)
+        # right_lay.setSpacing(0)
+        # right_lay.setAlignment(Qt.AlignmentFlag.AlignRight)
 
         self.sett_btn = SettingsBtn()
         self.sett_btn.clicked.connect(self.base_signals.settings.emit)
-        self.main_lay.addWidget(self.sett_btn)
+        center_lay.addWidget(self.sett_btn)
 
+        # боковые зоны растягиваются одинаково, центральная не растягивается
+        self.main_lay.addWidget(left_wid, stretch=1)
+        self.main_lay.addWidget(center_wid, stretch=0)
+        # self.main_lay.addWidget(right_wid, stretch=1)
+        
         self.main_lay.addStretch(1)
 
     def open_search_win(self):

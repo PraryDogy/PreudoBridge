@@ -275,10 +275,6 @@ class GridStandart(Grid):
             action=self.context_actions.update_grid,
             callback=lambda: self.base_signals.load_st_grid.emit(self.main_win_item.abs_current_dir)
         )
-        self.context_menu.add_menu(
-            menu=self.context_menus.change_view,
-            callback=lambda mode: self.base_signals.change_view.emit(mode)
-        )
         self.context_menu.addSeparator()
 
         self.folder_actions()
@@ -286,6 +282,13 @@ class GridStandart(Grid):
 
         self.context_menu.addSeparator()
         super().base_grid_actions()
+
+        # self.context_menu.addSeparator()
+
+        # self.context_menu.add_menu(
+        #     menu=self.context_menus.change_view,
+        #     callback=lambda mode: self.base_signals.change_view.emit(mode)
+        # )
 
     def contextMenuEvent(self, a0):
         super().contextMenuEvent(a0)
