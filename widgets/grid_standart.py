@@ -131,8 +131,11 @@ class GridStandart(Grid):
     def load_visible_thumbs(self):
         if not self.grid_wid.isVisible():
             return
+        visible_list = self.get_visible_thumbs()
+        # выгружаем картинки вне экрана сверх лимита, видимые не трогаем
+        self._pixmap_pool.sync(self.url_to_wid.values(), set(visible_list))
         to_load = [
-            wid for wid in self.get_visible_thumbs()
+            wid for wid in visible_list
             if wid.data_item.type_ != Static.folder_type
             and not wid.data_item.qimages
         ]
@@ -143,9 +146,12 @@ class GridStandart(Grid):
         # один активный загрузчик: новый запрос заменяет предыдущий
         self.stop_img_loader_tasks()
 
-        def process_item(item: DataItem):
+        def process_item(item: DataItem, visible: set):
             thumb = self.url_to_wid.get(item.abs_path)
             if thumb is None or thumb.data_item.qimages:
+                return
+            # миниатюра ушла с экрана, пока грузилась: не строим, при возврате загрузится снова
+            if thumb not in visible:
                 return
             src = Utils.display_qimage(item._img_array)
             if src is None:
@@ -157,13 +163,15 @@ class GridStandart(Grid):
             thumb.data_item.qimages.update(qimages)
             thumb.data_item.qimages_loaded = True
             thumb.set_pixmap_with_actual_size()
+            self._pixmap_pool.mark_shown(thumb, visible)
 
         def poll_task(helper: ImgLoaderHelper):
             helper.timer.stop()
             start = perf_counter()
+            visible = set(self.get_visible_thumbs())
             try:
                 while not helper.task.queue.empty():
-                    process_item(helper.task.queue.get())
+                    process_item(helper.task.queue.get(), visible)
                     if perf_counter() - start > sec:
                         break
             except Exception:

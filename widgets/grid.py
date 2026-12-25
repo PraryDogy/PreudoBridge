@@ -1,4 +1,5 @@
 import os
+from collections import OrderedDict
 
 from PyQt6.QtCore import (QMimeData, QPoint, QRect, QSize, Qt, QTimer, QUrl,
                           pyqtSignal)
@@ -236,6 +237,30 @@ class Thumb(QFrame):
         self.white_text_wid.set_no_frame_style()
         self.img_wid.set_no_frame_style()
 
+    def pixmap_rect(self) -> QRect:
+        """Фактический прямоугольник pixmap в координатах Thumb (картинка центрируется в img_wid)."""
+        pm = self.img_wid.pixmap()
+        if pm is None or pm.isNull():
+            return QRect()
+        r = self.img_wid.geometry()
+        size = pm.deviceIndependentSize().toSize()
+        x = r.x() + (r.width() - size.width()) // 2
+        y = r.y() + (r.height() - size.height()) // 2
+        return QRect(x, y, size.width(), size.height())
+
+    def is_hit(self, pos: QPoint) -> bool:
+        """Клик засчитывается по pixmap и по имени файла, остальная часть карточки не кликабельна."""
+        if self.pixmap_rect().contains(pos):
+            return True
+        return self.white_text_wid.geometry().contains(pos)
+
+    def unload_pixmap(self):
+        """Освобождает картинки вне экрана: QImage, массив и pixmap. Иконка остаётся."""
+        self.data_item.qimages.clear()
+        self.data_item.qimages_loaded = False
+        self.data_item._img_array = None
+        self.set_common_icon()
+
 
 class NoItemsLabel(QLabel):
     no_files = "Нет изображений"
@@ -248,7 +273,48 @@ class NoItemsLabel(QLabel):
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
 
 
+class PixmapPool:
+    """
+    Держит картинки (QImage в data_item.qimages и pixmap у виджета) только у недавно
+    показанных миниатюр. Видимые миниатюры не выгружаются, даже если их больше capacity.
+    """
+
+    def __init__(self, capacity: int = 80):
+        self.capacity = capacity
+        self._lru: OrderedDict = OrderedDict()  # первый элемент — самый давний
+
+    def mark_shown(self, wid, visible: set):
+        self._lru.pop(wid, None)
+        self._lru[wid] = None
+        self.trim(visible)
+
+    def forget(self, wid):
+        self._lru.pop(wid, None)
+
+    def sync(self, widgets, visible: set):
+        # картинки, которых пул ещё не видел (например, после смены размера), считаем самыми давними
+        for w in widgets:
+            if w.data_item.qimages and w not in self._lru:
+                self._lru[w] = None
+                self._lru.move_to_end(w, last=False)
+        self.trim(visible)
+
+    def trim(self, visible: set):
+        limit = max(self.capacity, 2 * len(visible))
+        for wid in list(self._lru):
+            if len(self._lru) <= limit:
+                break
+            if wid in visible:
+                continue
+            wid.unload_pixmap()
+            del self._lru[wid]
+
+    def clear(self):
+        self._lru.clear()
+
+
 class Grid(UScrollArea):
+    MAX_THUMBS = 80
     rename_file = pyqtSignal(NameUrlItem)
     menu_sort_update = pyqtSignal()
     total_count_update = pyqtSignal(TotalCountItem)
@@ -285,6 +351,7 @@ class Grid(UScrollArea):
         self.wid_under_mouse: Thumb = None
         self._no_items_label: NoItemsLabel | None = None
         self._last_cols = 0
+        self._pixmap_pool = PixmapPool(capacity=self.MAX_THUMBS)
 
         self.grid_wid = QWidget()
         self.setWidget(self.grid_wid)
@@ -317,6 +384,7 @@ class Grid(UScrollArea):
         wid = self.url_to_wid.pop(url, None)
         if wid is None:
             return
+        self._pixmap_pool.forget(wid)
         if wid in self.selected_thumbs:
             self.selected_thumbs.remove(wid)
         cell = (wid.data_item.row, wid.data_item.col)
@@ -495,17 +563,18 @@ class Grid(UScrollArea):
 
     # grid.py, класс Grid
     def get_wid_under_mouse(self, a0: QMouseEvent) -> Thumb | None:
-        wid = QApplication.widgetAt(QCursor.pos())
-        while wid is not None and not isinstance(wid, Thumb):
-            if wid is self or wid is self.grid_wid:
+        """Миниатюра, если клик попал в её pixmap или имя. Проверка по фактическим координатам."""
+        p = self.grid_wid.mapFrom(self, a0.pos())
+        for wid in self.cell_to_wid.values():
+            if not wid.geometry().contains(p):
+                continue
+            if not wid.is_hit(wid.mapFrom(self.grid_wid, p)):
+                continue
+            # миниатюра должна принадлежать именно этой сетке
+            if self.url_to_wid.get(wid.data_item.abs_path) is not wid:
                 return None
-            wid = wid.parentWidget()
-        if wid is None:
-            return None
-        # миниатюра должна принадлежать именно этой сетке
-        if self.url_to_wid.get(wid.data_item.abs_path) is not wid:
-            return None
-        return wid
+            return wid
+        return None
 
     def open_img_convert_win(self, urls: list[str]):
         urls = [i for i in urls if i.endswith(ImgUtils.ext_all)]

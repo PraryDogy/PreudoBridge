@@ -9,8 +9,21 @@ from PyQt6.QtWidgets import (QGridLayout, QLabel, QScrollArea, QVBoxLayout,
 
 from cfg import JsonData, Static
 from system.items import DataItem
+from system.shared_utils import ImgUtils
+from system.utils import Utils
 
 from ._base_widgets import UMainWidget
+
+
+def _src_pixmap(item: DataItem) -> QPixmap | None:
+    """Миниатюра для коллажа. Если картинку выгрузили, читаем её заново с диска."""
+    if item.qimages:
+        return QPixmap.fromImage(item.qimages["src"])
+    arr = ImgUtils.read_img(item.abs_path)
+    if arr is None:
+        return None
+    qimage = Utils.display_qimage(ImgUtils.resize(arr, Static.max_thumb_size))
+    return QPixmap.fromImage(qimage) if qimage is not None else None
 
 
 class WinCollage(UMainWidget):
@@ -26,9 +39,7 @@ class WinCollage(UMainWidget):
         self.central_layout.setContentsMargins(0, 0, 0, 0)
 
         self.pixmaps: list[QPixmap] = [
-            QPixmap.fromImage(i.qimages["src"])
-            for i in data_items
-            if i.qimages
+            p for p in (_src_pixmap(i) for i in data_items) if p is not None
         ]
         self.image_labels: list[QLabel] = []
 
