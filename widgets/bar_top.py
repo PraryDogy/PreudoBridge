@@ -10,7 +10,7 @@ from cfg import Static,Dynamic
 from system.items import MainWinItem, SearchItem
 
 from ._base_widgets import (BaseSignals, BtnNext, BtnSmall, GrayLabel,
-                            ULineEdit, UMainWidget, UTextEdit)
+                            UMainWidget, UTextEdit)
 
 
 class WinSearchList(UMainWidget):
@@ -128,117 +128,6 @@ class WinSearchList(UMainWidget):
         if event.key() == Qt.Key.Key_Escape:
             self.deleteLater()
 
- 
-class SearchWidget(ULineEdit):
-    # в MainWin посылается сигнал для загрузки GridStandart
-    load_st_grid = pyqtSignal()
-    # в MainWin посылается сигнал для загрузки GridSearch
-    load_search_grid = pyqtSignal()
-    placeholder_text = "Поиск"
-    width_ = 170
-    input_timer_ms = 1500
-
-    def __init__(self, search_item: SearchItem, main_win_item: MainWinItem):
-        """
-        Виджет поля ввода в верхнем баре приложения.
-        """
-        super().__init__()
-        self.setPlaceholderText(self.placeholder_text)
-        self.setFixedWidth(self.width_)
-        self.textChanged.connect(self.on_text_changed)
-        self.clear_btn.mouseReleaseEvent = self.clear_btn_cmd
-
-        self.search_item = search_item
-        self.main_win_item = main_win_item
-        self.stop_flag: bool = False
-        self.search_list: list[str] = []
-
-    def clear_btn_cmd(self, e):
-        self.clear_all()
-        self.load_st_grid.emit()
-
-    def clear_search(self, *args):
-        """
-        Очищает поиск при загрузке GridStandart:
-
-        - Устанавливает флаг stop_flag, чтобы временно отключить реакцию на изменение текста.
-        - Очищает поле ввода, SearchItem
-        - Сбрасывает флаг stop_flag.
-
-        Необходима для предотвращения повторной загрузки GridStandart,
-        которая может произойти из-за сигнала textChanged при очистке поля ввода.
-        """
-        self.stop_flag = True
-        self.clear_btn.hide()
-        self.clear_all()
-        self.stop_flag = False
-
-    def on_text_changed(self, text: str):
-        """
-        Обрабатывает изменения текста в поле ввода:
-
-        - При установленном stop_flag — ничего не делает.
-        - Если введён текст — запускает отложенную обработку текста через таймер.
-        - Если поле пустое — очищает поиск и инициирует загрузку GridStandart.
-        """
-        if self.stop_flag:
-            return
-        self.move_clear_btn()
-        self.clear_btn.show()
-        self.search_list = [
-            i.strip()
-            for i in text.split(",")
-            if i.strip()
-        ]
-
-    def clear_all(self):
-        self.clear()
-        self.search_item.search_list.clear()
-
-    def start_search(self):
-        """
-        Готовит текст к поиску:
-
-        - Удаляет лишние пробелы и устанавливает текст в поле ввода.
-        - Сбрасывает SearchItem для нового поиска.
-        - В зависимости от текста:
-            - Если он соответствует ключу в SEARCH_EXTENSIONS — устанавливает расширения.
-            - Если равен SEARCH_LIST_TEXT — подставляет локальный список файлов.
-            - Иначе — устанавливает текст поиска.
-        - Испускает сигнал начала поиска.
-        """
-        text = ", ".join(self.search_list)
-        self.setText(text)
-        self.search_item.search_list.clear()
-
-
-        # самое важное тут
-        # тут формируется search_list
-        self.search_item.search_list.update(
-            {i.lower():i for i in self.search_list}
-        )
-        self.load_search_grid.emit()
-
-    def open_search_list_win(self):
-        def fin(search_list: list[str]):
-            self.search_list = search_list
-            QTimer.singleShot(1000, self.start_search)
-
-        self.list_win = WinSearchList(self.main_win_item, self.search_item)
-        self.list_win.finished_.connect(lambda search_list: fin(search_list))
-        self.list_win.center(self.window())
-        self.list_win.show()
-        QTimer.singleShot(0, self.deselect)
-
-    def mouseDoubleClickEvent(self, a0):
-        self.open_search_list_win()
-        return super().mouseDoubleClickEvent(a0)
-
-    def keyPressEvent(self, a0):
-        if a0.key() in (Qt.Key.Key_Enter, Qt.Key.Key_Return):
-            self.start_search()
-        return super().keyPressEvent(a0)
-    
 
 class BarTopBtn(QWidget):
     clicked = pyqtSignal()
@@ -348,7 +237,6 @@ class SettingsBtn(BarTopBtn):
         self.lbl.setText("Настройки")
 
 
-
 class SearchBtn(BarTopBtn):
     def __init__(self):
         super().__init__("magnifier")
@@ -397,8 +285,8 @@ class BarTop(QWidget):
         self.search_here_btn.clicked.connect(self.open_search_here_win)
         self.main_lay.addWidget(self.search_here_btn)
 
-        # поиск по всем папкам: та же логика, что была в строке ввода (открывает окно и запускает поиск)
         self.search_btn = SearchBtn()
+        self.search_btn.clicked.connect(self.open_search_win)
         self.main_lay.addWidget(self.search_btn)
 
         self.update_btn = UpdateBtn()
@@ -421,15 +309,22 @@ class BarTop(QWidget):
 
         self.main_lay.addStretch(1)
 
-        # строка ввода больше не показывается, но объект нужен:
-        # на него опираются кнопка «Поиск», очистка при навигации и сигналы загрузки
-        self.search_wid = SearchWidget(self.search_item, self.main_win_item)
-        self.search_wid.load_search_grid.connect(self.load_search_grid.emit)
-        self.search_wid.load_st_grid.connect(
-            lambda: self.base_signals.load_st_grid.emit(self.main_win_item.abs_current_dir)
-        )
-        self.search_wid.hide()
-        self.search_btn.clicked.connect(self.search_wid.open_search_list_win)
+    def open_search_win(self):
+        # поиск по всем папкам: окно ввода, затем рекурсивный поиск (GridSearch)
+        def fin(search_list: list[str]):
+            self.search_item.search_list.clear()
+            self.search_item.search_list.update(
+                {i.lower(): i for i in search_list}
+            )
+            QTimer.singleShot(1000, self.load_search_grid.emit)
+
+        self.search_win = WinSearchList(self.main_win_item, self.search_item)
+        self.search_win.finished_.connect(fin)
+        self.search_win.show()
+        self.search_win.center(self.window())
+
+    def clear_search(self):
+        self.search_item.search_list.clear()
 
     def open_search_here_win(self):
         # WinSearchList читает из search_item только search_list, поэтому передаём свой объект
@@ -438,8 +333,8 @@ class BarTop(QWidget):
         )
         self.search_here_win = WinSearchList(self.main_win_item, here_item)
         self.search_here_win.finished_.connect(self.apply_search_here)
-        self.search_here_win.center(self.window())
         self.search_here_win.show()
+        self.search_here_win.center(self.window())
 
     def apply_search_here(self, words: list[str]):
         # фильтр тот же, что в MenuFilters: Dynamic.word_filters применяется в Grid.passes_filter

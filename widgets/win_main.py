@@ -430,11 +430,6 @@ class WinMain(UMainWindow):
         self.grid.verticalScrollBar().valueChanged.connect(self.scroll_up_toggle)
 
     def load_search_grid(self):
-        QTimer.singleShot(
-            1500,
-            lambda: self.bar_top.search_wid.setDisabled(False)
-        )
-        self.bar_top.search_wid.setDisabled(True)
         self.grid.grid_wid.hide()
         self.detach_grid()
         self.grid = GridSearch(
@@ -603,7 +598,7 @@ class WinMain(UMainWindow):
     def load_st_grid(self, path: str):
 
         def prepare_grid(navigated: bool = False):
-            self.bar_top.search_wid.clear_search()
+            self.bar_top.clear_search()
             self.search_item.search_list.clear()
             self.scroll_up.hide()
             self.menu_filters.clear_filters()
