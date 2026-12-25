@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image
 
 from cfg import Static
-from system.image_reader import ImageReader, ThumbReader
+from system.image_reader import ImageReader, ImageReaderDispatcher, ThumbReader
 
 
 class SharedUtils:
@@ -136,6 +136,14 @@ class ImgUtils:
     def read_img(cls, path: str) -> np.ndarray | None:
         """Как в miuz: sRGB-массив или None при ошибке чтения."""
         return ImageReader.read_img(path)
+
+    @classmethod
+    def read_thumb(cls, path: str, size: int) -> np.ndarray:
+        """Миниатюра для сетки: JPEG декодируется с уменьшением, без полного кадра и ICC на полном размере."""
+        arr = ImageReaderDispatcher.read(path, is_fast_read=True, max_size=size)
+        if arr is None:
+            return cls.get_broken_image()
+        return arr
 
     @classmethod
     def resize(cls, image: np.ndarray | None, size: int) -> np.ndarray:

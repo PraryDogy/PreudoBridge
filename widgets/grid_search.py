@@ -123,9 +123,7 @@ class GridSearch(Grid):
             thumb.set_no_frame()
 
             if thumb.data_item._img_array is not None:
-                thumb.data_item.qimages["src"] = Utils.display_qimage(
-                    image=data_item._img_array
-                )
+                thumb.data_item.qimages["src"] = Utils.display_qimage(data_item._img_array)
                 for i in Static.thumb_widget_pixmap_size:
                     thumb.data_item.qimages[i] = Utils.scaled(
                         qimage=thumb.data_item.qimages["src"],

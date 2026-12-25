@@ -153,7 +153,7 @@ class ImgLoader:
         ]
         for chunk in chunks:
             for data_item in chunk:
-                _img = ImgUtils.read_img(data_item.abs_path)
+                _img = ImgUtils.read_thumb(data_item.abs_path, Static.max_thumb_size)
                 data_item._thumb_path = Utils.create_thumb_path(
                     filename=data_item.filename,
                     mod=data_item.mod,
@@ -890,7 +890,7 @@ class SearchTask:
                 path = search_item.db_items[props]
                 data_item._img_array = Utils.read_thumb(path)
             else:
-                img_array = ImgUtils.read_img(data_item.abs_path)
+                img_array = ImgUtils.read_thumb(data_item.abs_path, Static.max_thumb_size)
                 data_item._thumb_path = Utils.create_thumb_path(
                     filename=data_item.filename,
                     mod=data_item.mod,
