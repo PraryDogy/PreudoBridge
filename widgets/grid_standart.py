@@ -140,9 +140,9 @@ class GridStandart(Grid):
             and not wid.data_item.qimages
         ]
         if to_load:
-            self.img_loader_start(to_load)
+            self.img_loader_start(to_load, set(visible_list))
 
-    def img_loader_start(self, thumbs: list[Thumb], sec=0.004):
+    def img_loader_start(self, thumbs: list[Thumb], visible: set, sec=0.004):
         # один активный загрузчик: новый запрос заменяет предыдущий
         self.stop_img_loader_tasks()
 
@@ -153,7 +153,7 @@ class GridStandart(Grid):
             # миниатюра ушла с экрана, пока грузилась: не строим, при возврате загрузится снова
             if thumb not in visible:
                 return
-            src = Utils.display_qimage(item._img_array)
+            src = Utils.qimage_from_array(item._img_array)
             if src is None:
                 return
             qimages = {"src": src}
@@ -168,7 +168,6 @@ class GridStandart(Grid):
         def poll_task(helper: ImgLoaderHelper):
             helper.timer.stop()
             start = perf_counter()
-            visible = set(self.get_visible_thumbs())
             try:
                 while not helper.task.queue.empty():
                     process_item(helper.task.queue.get(), visible)

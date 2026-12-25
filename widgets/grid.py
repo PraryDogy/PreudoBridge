@@ -3,7 +3,7 @@ from collections import OrderedDict
 
 from PyQt6.QtCore import (QMimeData, QPoint, QRect, QSize, Qt, QTimer, QUrl,
                           pyqtSignal)
-from PyQt6.QtGui import (QContextMenuEvent, QDrag, QFontMetrics,
+from PyQt6.QtGui import (QContextMenuEvent, QCursor, QDrag, QFontMetrics,
                          QImage, QKeyEvent, QMouseEvent, QPixmap)
 from PyQt6.QtWidgets import (QApplication, QFrame, QGraphicsOpacityEffect,
                              QGridLayout, QLabel, QRubberBand, QVBoxLayout,

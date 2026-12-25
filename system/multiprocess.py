@@ -16,6 +16,7 @@ from watchdog.observers.polling import PollingObserver as Observer
 
 from cfg import Static
 from system.database import CacheTable, Dbase
+from system.display_profile import get_display_color
 from system.dir_index import DirIndex
 from system.items import (DataItem, ImgLoaderItem, JpgConvertItem,
                           MainWinItem, MultipleInfoItem, SearchItem)
@@ -73,6 +74,12 @@ class ProcessWorker(BaseProcessWorker):
 
 
 class ImgLoader:
+    @staticmethod
+    def _to_display(arr):
+        if arr is None:
+            return None
+        return get_display_color().srgb_to_display(arr)
+
     # Баланс между нагрузкой на диск и риском потери данных при сбое.
     # Большое значение ускоряет работу,но увеличивает объем потенциально
     # утерянных данных.
@@ -126,6 +133,7 @@ class ImgLoader:
                 elif np.array_equal(data_item._img_array, broken_thumb):
                     new_items.append(data_item)
                 else:
+                    data_item._img_array = ImgLoader._to_display(data_item._img_array)
                     queue.put(data_item)
 
         for (filename, mod, size), data_item in finder_items_dict.items():
@@ -160,6 +168,7 @@ class ImgLoader:
                     thumb_path=data_item._thumb_path,
                     thumb_array=data_item._img_array
                 )
+                data_item._img_array = ImgLoader._to_display(data_item._img_array)
                 img_item.queue.put(data_item)
             ImgLoader._insert_records(
                 img_item=img_item,

@@ -10,12 +10,12 @@ from watchdog.events import FileSystemEvent
 from cfg import Static
 from system.items import DataItem, MainWinItem, SearchItem, TotalCountItem
 from system.multiprocess import (ProcessWorker, SearchProgress, SearchTask,
-                                 WatchdogTask)
+                                 WatchdogTask, PreparedDirs)
 from system.utils import Utils
 
 from ._base_widgets import (BtnSmall, NotifyWid, QGroupBox, QVBoxLayout,
                             UMainWidget, UTextEdit)
-from .grid import Grid, Thumb
+from .grid import Grid, NoItemsLabel, Thumb
 
 
 class WinMissedFiles(UMainWidget):
@@ -124,7 +124,7 @@ class GridSearch(Grid):
 
             if thumb.data_item._img_array is not None:
                 thumb.data_item.qimages["src"] = Utils.display_qimage(
-                    data_item._img_array
+                    image=data_item._img_array
                 )
                 for i in Static.thumb_widget_pixmap_size:
                     thumb.data_item.qimages[i] = Utils.scaled(

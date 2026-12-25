@@ -4,9 +4,10 @@ from PIL import Image, ImageEnhance
 from PyQt6.QtCore import (QBuffer, QIODevice,  # QBuffer импортируется отсюда
                           Qt, QTimer)
 from PyQt6.QtGui import QPixmap
-from PyQt6.QtWidgets import (QGridLayout, QLabel, QScrollArea, QWidget)
+from PyQt6.QtWidgets import (QGridLayout, QLabel, QScrollArea, QVBoxLayout,
+                             QWidget)
 
-from cfg import Static
+from cfg import JsonData, Static
 from system.items import DataItem
 from system.shared_utils import ImgUtils
 from system.utils import Utils

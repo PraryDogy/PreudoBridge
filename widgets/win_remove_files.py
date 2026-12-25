@@ -1,7 +1,8 @@
 import os
 
-from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal
 
+from system.items import MainWinItem
 
 from .win_warn import ConfirmWindow
 

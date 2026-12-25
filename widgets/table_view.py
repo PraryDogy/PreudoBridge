@@ -1,12 +1,12 @@
 import os
 
-from PyQt6.QtCore import (QDateTime, QItemSelectionModel, QMimeData,
+from PyQt6.QtCore import (QDateTime, QDir, QItemSelectionModel, QMimeData,
                           QModelIndex, Qt, QTimer, QUrl, pyqtSignal)
 from PyQt6.QtGui import (QContextMenuEvent, QDrag, QDragEnterEvent,
                          QDragMoveEvent, QDropEvent, QImage, QKeyEvent,
                          QPixmap)
 from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QLabel,
-                             QSplitter, QTableView)
+                             QSplitter, QTableView, QTableWidget)
 
 from cfg import Dynamic, JsonData, Static
 from system.items import (ClipboardItemGlob, DataItem, ImgViewItem,
