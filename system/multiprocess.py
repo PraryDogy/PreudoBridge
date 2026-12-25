@@ -226,6 +226,7 @@ class ReadImg:
         img_array = ImgUtils.read_img(src)
         if img_array is None:
             img_array = ImgUtils.get_broken_image()
+        img_array = get_display_color().srgb_to_display(img_array)
 
         shm = shared_memory.SharedMemory(create=True, size=img_array.nbytes)
         buffer = np.ndarray(img_array.shape, dtype=img_array.dtype, buffer=shm.buf)
@@ -800,7 +801,7 @@ class SearchTask:
     def process_entry(entry: os.DirEntry[str], search_item: SearchItem):
         matched = False
         for low in list(search_item.search_list):
-            if low in entry.name.lower():
+            if Utils.search_match(low, entry.name):
                 matched = True
                 search_item.missed_files.pop(low, None)
         return matched

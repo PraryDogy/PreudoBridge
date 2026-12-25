@@ -270,6 +270,7 @@ class WinMain(UMainWindow):
         self.bar_top.base_signals.load_st_grid.connect(self.load_st_grid)
         self.bar_top.base_signals.new_main_win.connect(self.new_main_win_open)
         self.bar_top.base_signals.settings.connect(self.settings_win_open)
+        self.bar_top.search_here.connect(self.search_here_cmd)
         self.bar_top.base_signals.new_folder.connect(self.new_folder)
 
         self.bar_path.base_signals.history_item.connect(self.bar_top.history_item)
@@ -592,6 +593,12 @@ class WinMain(UMainWindow):
         self.grid_index = self.right_side_layout.indexOf(self.grid)
         self.right_side_layout.removeWidget(self.grid)
         self.grid.deleteLater()
+
+    def search_here_cmd(self, words: list):
+        # текст попадает в поле фильтров, дальше те же действия, что у кнопки «Применить»
+        self.menu_filters.line_edit.setPlainText(", ".join(words))
+        self.menu_filters.filter_grid.emit()
+        self.menu_filters.base_signals.rearrange_grid.emit()
 
     def load_st_grid(self, path: str):
 

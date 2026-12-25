@@ -409,7 +409,7 @@ class Grid(UScrollArea):
 
     def passes_filter(self, data_item: DataItem) -> bool:
         name = data_item.filename.lower()
-        return all(i.lower() in name for i in Dynamic.word_filters)
+        return all(Utils.search_match(i, name) for i in Dynamic.word_filters)
 
     def filter(self):
         visible_thumbs = 0

@@ -1,4 +1,5 @@
 import os
+from types import SimpleNamespace
 
 from PyQt6.QtCore import QByteArray, Qt, QTimer, pyqtSignal
 from PyQt6.QtSvgWidgets import QSvgWidget
@@ -344,6 +345,7 @@ class SettingsBtn(BarTopBtn):
 
 class BarTop(QWidget):
     load_search_grid = pyqtSignal()
+    search_here = pyqtSignal(list)
     history_items_limit = 100
 
     def __init__(self, main_win_item: MainWinItem, search_item: SearchItem):
@@ -354,6 +356,7 @@ class BarTop(QWidget):
         self.search_item = search_item
         self.history_items: list[str] = []
         self.current_index = -1
+        self.search_here_words: list[str] = []
 
         self.main_lay = QHBoxLayout(self)
         self.main_lay.setContentsMargins(0, 0, 0, 5)
@@ -398,12 +401,32 @@ class BarTop(QWidget):
 
         self.main_lay.addStretch(1)
 
+        self.search_here_btn = BtnSmall("Искать здесь")
+        self.search_here_btn.setFixedWidth(110)
+        self.search_here_btn.clicked.connect(self.open_search_here_win)
+        self.main_lay.addWidget(self.search_here_btn)
+
         self.search_wid = SearchWidget(self.search_item, self.main_win_item)
         self.search_wid.load_search_grid.connect(self.load_search_grid.emit)
         self.search_wid.load_st_grid.connect(
             lambda: self.base_signals.load_st_grid.emit(self.main_win_item.abs_current_dir)
         )
         self.main_lay.addWidget(self.search_wid)
+
+    def open_search_here_win(self):
+        # WinSearchList читает из search_item только search_list, поэтому передаём свой объект
+        here_item = SimpleNamespace(
+            search_list={w.lower(): w for w in self.search_here_words}
+        )
+        self.search_here_win = WinSearchList(self.main_win_item, here_item)
+        self.search_here_win.finished_.connect(self.apply_search_here)
+        self.search_here_win.center(self.window())
+        self.search_here_win.show()
+
+    def apply_search_here(self, words: list[str]):
+        # фильтр тот же, что в MenuFilters: Dynamic.word_filters применяется в Grid.passes_filter
+        self.search_here_words = words
+        self.search_here.emit(words)
 
     def history_item(self, dir: str):
         """

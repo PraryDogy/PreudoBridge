@@ -17,6 +17,24 @@ from system.display_profile import get_display_color
 
 class Utils:
     _fs_cache: dict[int, str] = {}
+    search_reverse_min_len = 6
+
+    @classmethod
+    def search_match(cls, word: str, filename: str) -> bool:
+        """
+        Совпадение слова поиска и имени файла в обе стороны:
+        - слово содержится в имени: "R01-123" находит "R01-1230d-awfw";
+        - имя без расширения содержится в слове: "R01-1230d-awfw" находит "R01-123".
+        Короткие имена обратно не сравниваются, иначе найдётся почти всё.
+        """
+        word = word.strip().lower()
+        full = filename.lower()
+        if not word:
+            return False
+        if word in full:
+            return True
+        stem = os.path.splitext(full)[0]
+        return len(stem) >= cls.search_reverse_min_len and stem in word
 
     @classmethod
     def write_to_clipboard(cls, text: str):
