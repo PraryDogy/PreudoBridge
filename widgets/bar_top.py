@@ -318,6 +318,12 @@ class LevelUpBtn(BarTopBtn):
         self.lbl.setText("Наверх")
 
 
+class SearchHereBtn(BarTopBtn):
+    def __init__(self):
+        super().__init__("filter")
+        self.lbl.setText("Фильтр")
+
+
 class UpdateBtn(BarTopBtn):
     def __init__(self):
         super().__init__("update")
@@ -381,6 +387,10 @@ class BarTop(QWidget):
 
         self.main_lay.addStretch(1)
 
+        self.search_here_btn = SearchHereBtn()
+        self.search_here_btn.clicked.connect(self.open_search_here_win)
+        self.main_lay.addWidget(self.search_here_btn)
+
         self.update_btn = UpdateBtn()
         self.update_btn.clicked.connect(lambda: self.base_signals.load_st_grid.emit(self.main_win_item.abs_current_dir))
         self.main_lay.addWidget(self.update_btn)
@@ -400,11 +410,6 @@ class BarTop(QWidget):
         self.main_lay.addWidget(self.sett_btn)
 
         self.main_lay.addStretch(1)
-
-        self.search_here_btn = BtnSmall("Искать здесь")
-        self.search_here_btn.setFixedWidth(110)
-        self.search_here_btn.clicked.connect(self.open_search_here_win)
-        self.main_lay.addWidget(self.search_here_btn)
 
         self.search_wid = SearchWidget(self.search_item, self.main_win_item)
         self.search_wid.load_search_grid.connect(self.load_search_grid.emit)
