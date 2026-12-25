@@ -355,6 +355,16 @@ class TableView(QTableView):
         self.context_menu.addSeparator()
 
         self.context_menu.add_action(
+            action=self.context_actions.update_grid,
+            callback=lambda: self.base_signals.load_st_grid.emit(self.main_win_item.abs_current_dir)
+        )
+        self.context_menu.add_menu(
+            menu=self.context_menus.change_view,
+            callback=lambda mode: self.base_signals.change_view.emit(mode)
+        )
+        self.context_menu.addSeparator()
+
+        self.context_menu.add_action(
             action=self.context_actions.new_main_win,
             callback=lambda: self.base_signals.new_main_win.emit(self.main_win_item.abs_current_dir)
         )

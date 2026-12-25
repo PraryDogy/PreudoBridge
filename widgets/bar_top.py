@@ -213,24 +213,6 @@ class SearchHereBtn(BarTopBtn):
         self.lbl.setText("Фильтр")
 
 
-class UpdateBtn(BarTopBtn):
-    def __init__(self):
-        super().__init__("update")
-        self.lbl.setText("Обновить")
-
-
-class NewFolderBtn(BarTopBtn):
-    def __init__(self):
-        super().__init__("new_folder")
-        self.lbl.setText("Новая папка")
-
-
-class ViewBtn(BarTopBtn):
-    def __init__(self):
-        super().__init__("grid_view")
-        self.lbl.setText("Сетка")
-
-
 class SettingsBtn(BarTopBtn):
     def __init__(self):
         super().__init__("settings")
@@ -288,20 +270,6 @@ class BarTop(QWidget):
         self.search_btn = SearchBtn()
         self.search_btn.clicked.connect(self.open_search_win)
         self.main_lay.addWidget(self.search_btn)
-
-        self.update_btn = UpdateBtn()
-        self.update_btn.clicked.connect(lambda: self.base_signals.load_st_grid.emit(self.main_win_item.abs_current_dir))
-        self.main_lay.addWidget(self.update_btn)
-
-        self.new_folder_btn = NewFolderBtn()
-        self.new_folder_btn.clicked.connect(lambda: self.base_signals.new_folder.emit())
-        self.main_lay.addWidget(self.new_folder_btn)
-
-        view_ww = 53
-        self.change_view_btn = ViewBtn()
-        self.change_view_btn.clicked.connect(lambda: self.base_signals.change_view.emit())
-        self.change_view_btn.setFixedWidth(view_ww)
-        self.main_lay.addWidget(self.change_view_btn)
 
         self.sett_btn = SettingsBtn()
         self.sett_btn.clicked.connect(self.base_signals.settings.emit)

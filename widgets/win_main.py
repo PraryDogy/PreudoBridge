@@ -266,12 +266,10 @@ class WinMain(UMainWindow):
 
         self.bar_top.load_search_grid.connect(self.load_search_grid)
         self.bar_top.base_signals.level_up.connect(self.level_up)
-        self.bar_top.base_signals.change_view.connect(self.change_view_cmd)
         self.bar_top.base_signals.load_st_grid.connect(self.load_st_grid)
         self.bar_top.base_signals.new_main_win.connect(self.new_main_win_open)
         self.bar_top.base_signals.settings.connect(self.settings_win_open)
         self.bar_top.search_here.connect(self.search_here_cmd)
-        self.bar_top.base_signals.new_folder.connect(self.new_folder)
 
         self.bar_path.base_signals.history_item.connect(self.bar_top.history_item)
         self.bar_path.base_signals.load_st_grid.connect(self.load_st_grid)
@@ -647,14 +645,6 @@ class WinMain(UMainWindow):
         if mode == self.main_win_item.view_mode:
             return
         self.main_win_item.view_mode = mode
-        btn = self.bar_top.change_view_btn
-        if mode == 1:
-            btn.load_svg_data("list_view")
-            btn.lbl.setText(WinMain.list_text)
-        else:
-            btn.load_svg_data("grid_view")
-            btn.lbl.setText(WinMain.grid_text)
-        btn.set_solid_style()
         self.load_st_grid(self.main_win_item.abs_current_dir)
 
     def open_in_app(self, data: tuple[list[str], str]):

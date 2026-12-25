@@ -413,7 +413,7 @@ class BaseSignals(QObject):
     copy_names = pyqtSignal(list)
     remove_urls = pyqtSignal(list)
     level_up = pyqtSignal()
-    change_view = pyqtSignal()
+    change_view = pyqtSignal(int)
     settings = pyqtSignal()
     new_folder = pyqtSignal()
     img_view = pyqtSignal(ImgViewItem)
